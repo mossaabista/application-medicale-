@@ -35,7 +35,7 @@ function montrerFocus() {
     <h1>${esc(p.nom)}</h1>
     ${m ? `<div class="ta chiffre">${m.sys}/${m.dia}<small>mmHg, ${ilya(m.date)}</small></div>` : ''}
     <p class="raison" style="margin-top:14px">${esc(phrase(p.phrases))}</p>
-    <div class="rangee"><a class="bouton ${p.niveau === 'critique' ? 'urgent' : ''}" href="patient.html?id=${p.id}">Ouvrir le dossier</a>
+    <div class="rangee"><a class="bouton ${p.niveau === 'critique' ? 'urgent' : ''}" href="dossier.html?id=${p.id}">Ouvrir le dossier</a>
       ${file.length > 1 ? `<button class="discret" onclick="suivant()">Patient suivant${icone('suivant')}</button>` : ''}</div>
     <div class="points" aria-hidden="true">${file.map((_, i) => `<span class="${i === position ? 'on' : ''}"></span>`).join('')}</div>`;
 }

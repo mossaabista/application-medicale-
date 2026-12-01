@@ -14,7 +14,7 @@ async function rafraichir() {
     return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : d.toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }); };
   jours.innerHTML = Object.entries(groupes).map(([j, rs]) => `<h2 style="margin-top:22px">${nomJour(j)}</h2><div class="liste">${rs.map(r => `
     <div class="item" style="cursor:default"><span class="avatar">${initiales(r.patient)}</span>
-      <span><a class="nom" href="patient.html?id=${r.patientId}" style="color:inherit">${esc(r.patient)}</a><br><span class="sous">${esc(r.motif)}</span></span>
+      <span><a class="nom" href="dossier.html?id=${r.patientId}" style="color:inherit">${esc(r.patient)}</a><br><span class="sous">${esc(r.motif)}</span></span>
       <span class="droite"><b class="chiffre">${heure(r.date)}</b><br><button class="lien-btn mini" onclick="annuler('${r.id}')">Annuler</button></span></div>`).join('')}</div>`).join('')
     || '<div class="bloc vide">Aucun rendez-vous prévu. Ouvrez le dossier d’un patient pour en planifier un.</div>';
 }

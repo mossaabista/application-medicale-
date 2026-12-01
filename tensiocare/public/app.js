@@ -120,7 +120,7 @@ function carteAlerte(a, { avecPatient = false } = {}) {
   const sous = a.prise ? suivi : avecPatient ? `${esc(a.raison)}, ${ilya(a.date)}` : [`Dernière mesure ${ilya(a.date)}`, serie].filter(Boolean).join('. ');
   return `<div class="alerte ${etat} ${avecPatient ? '' : 'sans-nom'}" id="al-${a.id}">
     ${avecPatient ? `<span class="avatar ${etat}">${initiales(a.patient)}</span>` : '<span class="barre"></span>'}
-    ${avecPatient ? `<a class="nom" href="patient.html?id=${a.patientId}">${esc(a.patient)}</a>` : `<span class="nom">${esc(a.raison)}</span>`}
+    ${avecPatient ? `<a class="nom" href="dossier.html?id=${a.patientId}">${esc(a.patient)}</a>` : `<span class="nom">${esc(a.raison)}</span>`}
     <span class="sous">${sous}</span>
     <b class="valeur chiffre">${a.sys}/${a.dia}</b>
     ${a.priseEnCharge ? `<button class="lien-btn mini" onclick="annulerPrise('${a.id}')" title="L’alerte revient dans « À traiter »">Remettre à traiter</button>`

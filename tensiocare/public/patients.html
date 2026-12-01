@@ -18,7 +18,7 @@ function afficher() {
   const q = recherche.value.trim().toLowerCase();
   const l = tous.filter(p => (filtre === 'tous' || (filtre === 'attention' && (p.niveau === 'critique' || p.niveau === 'élevé')) || (filtre === 'silence' && (p.silenceH == null || p.silenceH >= 48)))
     && (!q || p.nom.toLowerCase().includes(q) || String(p.email).toLowerCase().includes(q)));
-  liste.innerHTML = l.map(p => `<a class="item" href="patient.html?id=${p.id}">
+  liste.innerHTML = l.map(p => `<a class="item" href="dossier.html?id=${p.id}">
       <span class="avatar ${p.niveau}">${initiales(p.nom)}</span>
       <span><span class="nom">${esc(p.nom)}</span> ${niveau(p.niveau)}<br>
         <span class="sous">${p.rouges ? `<span class="hausse">${p.rouges} ${p.rouges > 1 ? 'alertes urgentes' : 'alerte urgente'}</span>, ` : ''}${p.silenceH != null && p.silenceH >= 48 ? `<span class="silence">aucune mesure depuis ${Math.floor(p.silenceH / 24)} jours</span>` : tendance(p.tendance)}</span></span>

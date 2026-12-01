@@ -34,7 +34,7 @@ async function ouvrir(id) {
   if (nb === -1) {
     const wa = lienWhatsApp(c.telephone);
     fil.innerHTML = `<div class="fil-tete"><div><b>${esc(c.nom || '')}</b><div class="doux petit-texte">${esc(c.telephone || c.email || '')}</div></div>
-      <div class="rangee"><a class="bouton mini discret" href="patient.html?id=${id}">Dossier</a>${wa ? `<a class="bouton mini wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>
+      <div class="rangee"><a class="bouton mini discret" href="dossier.html?id=${id}">Dossier</a>${wa ? `<a class="bouton mini wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>
       <div class="bulles" id="bulles"></div>
       <div class="saisie"><div class="modeles">${MODELES.map(([t], i) => `<button onclick="modele(${i})">${t}</button>`).join('')}</div>
         <div class="rangee" style="flex-wrap:nowrap"><textarea id="texte" rows="2" style="min-height:50px" placeholder="Votre message" aria-label="Votre message"></textarea><button onclick="envoyer()">Envoyer</button></div></div>`;
