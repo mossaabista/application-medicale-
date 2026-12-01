@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17233b"><link rel="icon" href="icones/favicon.png" type="image/png"><link rel="apple-touch-icon" href="icones/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TC Médecin"><link rel="stylesheet" href="style.css"><title>Créer un compte, TensioCare médecin</title></head>
+<body>
+<div class="auth">
+  <div class="auth-scene">
+    <div class="scene-coeur" id="coeur"><div class="bpm">Glissez pour faire tourner</div></div>
+    <h1 class="avec-logo"><img src="logo-tensiocare.png" alt="">TensioCare</h1>
+    <p>Chaque matin, savoir quel patient appeler en premier, et pourquoi.</p>
+  </div>
+  <div class="auth-form"><form id="formulaire" novalidate>
+    <h1>Créer votre compte</h1><p class="doux" id="etapeTexte">Étape 1 sur 3 : qui êtes-vous ?</p>
+    <div class="etapes"><span class="on"></span><span></span><span></span></div>
+    <div class="etape active">
+      <div class="deux"><div><label for="prenom">Prénom</label><input id="prenom" autocomplete="given-name"></div>
+      <div><label for="nom">Nom</label><input id="nom" autocomplete="family-name"></div></div>
+      <label for="email">Courriel professionnel</label><input id="email" type="email" autocomplete="email">
+    </div>
+    <div class="etape">
+      <div class="deux"><div><label for="specialite">Spécialité</label><select id="specialite"><option>Médecine générale</option><option>Cardiologie</option><option>Médecine interne</option><option>Néphrologie</option><option>Neurologie</option><option>Autre</option></select></div>
+      <div><label for="numeroOrdre">N° à l’Ordre (ONMC)</label><input id="numeroOrdre" placeholder="Facultatif"></div></div>
+      <label for="etablissement">Établissement</label><input id="etablissement" placeholder="Hôpital Laquintinie, Douala">
+      <label for="telephone">Téléphone</label><input id="telephone">
+    </div>
+    <div class="etape">
+      <label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="new-password" placeholder="8 caractères minimum">
+      <label for="mdp2">Confirmer le mot de passe</label><input id="mdp2" type="password" autocomplete="new-password">
+    </div>
+    <div class="rangee" style="margin-top:22px"><button type="button" class="discret" id="precedent" style="display:none">Retour</button>
+      <button type="submit" id="suivant" style="flex:1;justify-content:center;margin:0">Continuer</button></div>
+    <div id="msg" class="erreur" role="alert"></div>
+    <p class="doux" style="text-align:center;margin-top:14px">Déjà inscrit ? <a href="index.html">Se connecter</a></p>
+  </form></div>
+</div>
+<script src="app.js"></script>
+<script type="module">import { creerCoeur } from './coeur3d.js?v=3'; creerCoeur(document.getElementById('coeur'), { bpm: 64 });</script>
+<script>
+let etape = 0;
+const tel = champTelephone(document.getElementById('telephone'));
+const TEXTES = ['Étape 1 sur 3 : qui êtes-vous ?', 'Étape 2 sur 3 : votre pratique', 'Étape 3 sur 3 : votre mot de passe'];
+function montrer() {
+  document.querySelectorAll('.etape').forEach((e, i) => e.classList.toggle('active', i === etape));
+  document.querySelectorAll('.etapes span').forEach((e, i) => e.classList.toggle('on', i <= etape));
+  etapeTexte.textContent = TEXTES[etape]; precedent.style.display = etape ? '' : 'none';
+  suivant.textContent = etape === 2 ? 'Créer mon compte' : 'Continuer'; msg.textContent = '';
+  document.querySelector('.etape.active input, .etape.active select').focus();
+}
+precedent.onclick = () => { etape--; montrer(); };
+formulaire.addEventListener('submit', async e => {
+  e.preventDefault(); msg.textContent = '';
+  if (etape === 0) {
+    if (!prenom.value.trim() || !nom.value.trim()) return msg.textContent = 'Entrez votre prénom et votre nom.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) return msg.textContent = 'Entrez un courriel valide, par exemple nom@hopital.cm.';
+  }
+  if (etape === 1 && !tel.valide()) return msg.textContent = 'Vérifiez le numéro de téléphone.';
+  if (etape < 2) { etape++; return montrer(); }
+  if (mdp.value.length < 8) return msg.textContent = 'Le mot de passe doit contenir au moins 8 caractères.';
+  if (mdp.value !== mdp2.value) return msg.textContent = 'Les deux mots de passe sont différents.';
+  const corps = {}; for (const k of ['prenom', 'nom', 'email', 'specialite', 'numeroOrdre', 'etablissement', 'telephone', 'mdp']) corps[k] = document.getElementById(k).value;
+  corps.telephone = tel.lire();
+  try { await api('/api/inscription', { method: 'POST', body: corps }); noterConnexion(); location.href = 'tableau.html'; }
+  catch (err) { msg.textContent = err.message; if (/courriel/i.test(err.message)) { etape = 0; montrer(); msg.textContent = err.message; } }
+});
+</script>
+</body></html>

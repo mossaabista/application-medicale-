@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17233b"><link rel="icon" href="icones/favicon.png" type="image/png"><link rel="apple-touch-icon" href="icones/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TC Médecin"><link rel="stylesheet" href="style.css"><title>Accueil, TensioCare médecin</title></head>
+<body>
+<main class="page"><div class="colonne">
+  <div class="entete"><div><p class="doux" id="date" style="margin:0"></p><h1 id="bonjour">Bonjour</h1></div></div>
+
+  <section class="focus" id="focus" aria-live="polite">
+    <div class="scene-coeur" id="coeur"><div class="bpm" id="bpm"></div></div>
+    <div id="focusTexte"><p class="doux">Chargement…</p></div>
+  </section>
+
+  <nav class="reperes" id="reperes" aria-label="Résumé"></nav>
+</div></main>
+<script src="app.js"></script>
+<script type="module">
+import { creerCoeur } from './coeur3d.js?v=3';
+window.coeur3d = creerCoeur(document.getElementById('coeur'), { bpm: 70 });
+window.dispatchEvent(new Event('coeur-pret'));
+</script>
+<script>
+let file = [], position = 0, kpis = null;
+const phrase = p => { const t = p.slice(); const fin = t.length > 1 ? ' et ' + t.pop() : ''; const s = t.join(', ') + fin; return s.charAt(0).toUpperCase() + s.slice(1) + '.'; };
+function montrerFocus() {
+  const z = document.getElementById('focusTexte');
+  if (!file.length) {
+    bpm.textContent = '';
+    z.innerHTML = '<p class="rang">Votre priorité</p><h1>Tout est calme.</h1><p class="raison">Aucun patient ne demande votre attention pour le moment. Vous serez prévenu dès qu’une mesure sort des normes.</p><a class="bouton discret" href="patients.html">Voir mes patients</a>';
+    window.coeur3d?.regler({ bpm: 62, risque: 'faible' }); return;
+  }
+  const p = file[position], m = p.derniere;
+  const pouls = m && m.pouls ? m.pouls : 72;
+  bpm.textContent = m && m.pouls ? pouls + ' battements par minute' : '';
+  window.coeur3d?.regler({ bpm: pouls, risque: p.niveau });
+  z.innerHTML = `<p class="rang">${position === 0 ? 'À voir en premier' : 'Ensuite'}, ${position + 1} sur ${file.length}</p>
+    <h1>${esc(p.nom)}</h1>
+    ${m ? `<div class="ta chiffre">${m.sys}/${m.dia}<small>mmHg, ${ilya(m.date)}</small></div>` : ''}
+    <p class="raison" style="margin-top:14px">${esc(phrase(p.phrases))}</p>
+    <div class="rangee"><a class="bouton ${p.niveau === 'critique' ? 'urgent' : ''}" href="patient.html?id=${p.id}">Ouvrir le dossier</a>
+      ${file.length > 1 ? `<button class="discret" onclick="suivant()">Patient suivant${icone('suivant')}</button>` : ''}</div>
+    <div class="points" aria-hidden="true">${file.map((_, i) => `<span class="${i === position ? 'on' : ''}"></span>`).join('')}</div>`;
+}
+function suivant() { position = (position + 1) % file.length; montrerFocus(); }
+async function rafraichir() {
+  const d = await api('/api/tableau'), k = d.kpis;
+  const ancien = file[position]?.id; file = d.briefing;
+  position = Math.max(0, file.findIndex(p => p.id === ancien)); montrerFocus();
+  reperes.innerHTML = `
+    <a href="alertes.html" class="${k.rouges ? 'alerte-on' : ''}"><b class="chiffre">${k.rouges}</b><span>${k.rouges > 1 ? 'alertes urgentes' : 'alerte urgente'}</span></a>
+    <a href="messages.html"><b class="chiffre">${k.nonLus}</b><span>${k.nonLus > 1 ? 'messages non lus' : 'message non lu'}</span></a>
+    <a href="agenda.html"><b class="chiffre">${k.rdvAujourdhui}</b><span>rendez-vous aujourd’hui</span></a>
+    <a href="patients.html"><b class="chiffre">${k.controles ?? '–'}${k.controles != null ? ' %' : ''}</b><span>patients sous 140/90</span></a>`;
+}
+window.addEventListener('coeur-pret', montrerFocus);
+miseEnPage('tableau').then(moi => {
+  const h = new Date().getHours();
+  bonjour.textContent = `${h < 18 ? 'Bonjour' : 'Bonsoir'}, Dr ${moi.nom}`;
+  date.textContent = new Date().toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' });
+  rafraichir().then(() => { if (!visiteAMontrer()) return;
+    setTimeout(() => visiteGuidee([
+      { cible: '#focus', titre: 'Votre priorité du moment', texte: 'TensioCare classe vos patients par risque. Il vous montre d’abord celui qui a le plus besoin de vous, avec la raison en une phrase.' },
+      { cible: '#coeur', bas: 74, titre: 'Un cœur qui bat comme le sien', texte: 'Il bat au rythme du dernier pouls mesuré chez ce patient. Faites-le tourner avec le doigt ou la souris.' },
+      { cible: '#focusTexte .rangee', titre: 'Ouvrez le dossier, ou passez au suivant', texte: 'Le dossier présente la synthèse, les courbes, les alertes et le traitement, un onglet à la fois.' },
+      { cible: '#reperes', titre: 'Vos repères de la journée', texte: 'Touchez un chiffre pour ouvrir la liste correspondante.' },
+      { cible: '.rail', titre: 'Tout le reste est ici', texte: 'Patients, alertes, messages et agenda. Une pastille rouge signale ce qui est nouveau.' }
+    ]), 1200); });
+  setInterval(rafraichir, 15000);
+});
+</script>
+</body></html>

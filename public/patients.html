@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17233b"><link rel="icon" href="icones/favicon.png" type="image/png"><link rel="apple-touch-icon" href="icones/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TC Médecin"><link rel="stylesheet" href="style.css"><title>Patients, TensioCare médecin</title></head>
+<body>
+<main class="page"><div class="colonne">
+  <div class="entete"><div><h1>Patients</h1><p class="doux" style="margin:4px 0 0">Du plus à risque au moins à risque.</p></div></div>
+  <div class="rangee" style="margin-bottom:16px">
+    <input id="recherche" type="search" placeholder="Rechercher un patient" style="max-width:320px" aria-label="Rechercher un patient">
+    <div class="segments" id="filtres" role="group" aria-label="Filtrer">
+      <button class="actif" data-f="tous">Tous</button><button data-f="attention">À risque</button><button data-f="silence">Sans mesure récente</button>
+    </div>
+  </div>
+  <div class="liste" id="liste"><div class="vide" style="padding:20px">Chargement…</div></div>
+</div></main>
+<script src="app.js"></script>
+<script>
+let tous = [], filtre = 'tous';
+function afficher() {
+  const q = recherche.value.trim().toLowerCase();
+  const l = tous.filter(p => (filtre === 'tous' || (filtre === 'attention' && (p.niveau === 'critique' || p.niveau === 'élevé')) || (filtre === 'silence' && (p.silenceH == null || p.silenceH >= 48)))
+    && (!q || p.nom.toLowerCase().includes(q) || String(p.email).toLowerCase().includes(q)));
+  liste.innerHTML = l.map(p => `<a class="item" href="patient.html?id=${p.id}">
+      <span class="avatar ${p.niveau}">${initiales(p.nom)}</span>
+      <span><span class="nom">${esc(p.nom)}</span> ${niveau(p.niveau)}<br>
+        <span class="sous">${p.rouges ? `<span class="hausse">${p.rouges} ${p.rouges > 1 ? 'alertes urgentes' : 'alerte urgente'}</span>, ` : ''}${p.silenceH != null && p.silenceH >= 48 ? `<span class="silence">aucune mesure depuis ${Math.floor(p.silenceH / 24)} jours</span>` : tendance(p.tendance)}</span></span>
+      <span class="droite">${p.derniere ? `<b class="chiffre">${p.derniere.sys}/${p.derniere.dia}</b><br><span class="sous">${ilya(p.derniere.date)}</span>` : '<span class="sous">Aucune mesure</span>'}</span>
+    </a>`).join('') || '<div class="vide" style="padding:20px">Aucun patient ne correspond à cette recherche.</div>';
+}
+async function rafraichir() { tous = await api('/api/patients'); afficher(); }
+recherche.addEventListener('input', afficher);
+filtres.addEventListener('click', e => { if (!e.target.dataset.f) return; filtre = e.target.dataset.f; filtres.querySelectorAll('button').forEach(b => b.classList.toggle('actif', b === e.target)); afficher(); });
+miseEnPage('patients').then(() => { rafraichir(); setInterval(rafraichir, 15000); });
+</script>
+</body></html>

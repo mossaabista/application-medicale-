@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17233b"><link rel="icon" href="icones/favicon.png" type="image/png"><link rel="apple-touch-icon" href="icones/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TC Médecin"><link rel="stylesheet" href="style.css"><title>Alertes, TensioCare médecin</title></head>
+<body>
+<main class="page"><div class="colonne">
+  <div class="entete"><h1>Alertes</h1></div>
+  <div class="segments" id="onglets"><button class="actif" data-e="actives">À traiter</button><button data-e="traitees">Prises en charge</button></div>
+  <div id="liste"></div>
+  <div class="pied-page sans-impression">
+    <details><summary>Comment les alertes sont classées</summary>
+      <p>Les mesures hors normes qui se suivent forment une seule alerte. Elle devient urgente à partir de 180/110, avec un symptôme dans les 24 h, ou si elle dure plus de 2 h. Une alerte prise en charge reste consultable dans le second onglet.</p></details>
+    <button class="lien-btn" onclick="exporter()">Exporter le journal des délais</button>
+  </div>
+</div></main>
+<script src="app.js"></script>
+<script>
+let etat = 'actives';
+async function rafraichir() {
+  const [actives, traitees] = await Promise.all([api('/api/alertes'), api('/api/alertes?etat=traitees')]);
+  if (actives.length) alertesVues();
+  onglets.querySelector('[data-e=actives]').textContent = `À traiter (${actives.length})`;
+  onglets.querySelector('[data-e=traitees]').textContent = `Prises en charge (${traitees.length})`;
+  const groupe = (titre, l) => l.length ? `${titre ? `<h2 class="groupe">${titre}</h2>` : ''}<div class="liste">${l.map(a => carteAlerte(a, { avecPatient: true })).join('')}</div>` : '';
+  const vide = texte => `<div class="bloc vide" style="margin-top:20px">${texte}</div>`;
+  liste.innerHTML = etat === 'actives'
+    ? groupe('Urgentes', actives.filter(a => a.niveau === 'rouge')) + groupe('À surveiller', actives.filter(a => a.niveau !== 'rouge')) || vide('Aucune alerte à traiter. Vous serez prévenu dès qu’une mesure sort des normes.')
+    : groupe('', traitees) || vide('Aucune alerte prise en charge pour le moment.');
+}
+onglets.addEventListener('click', e => { if (!e.target.dataset.e) return; etat = e.target.dataset.e; onglets.querySelectorAll('button').forEach(b => b.classList.toggle('actif', b === e.target)); rafraichir(); });
+// Journal pour l'essai 14 : heure de la mesure, heure de réception à l'écran, délai en secondes
+function exporter() {
+  const j = lireJournal(), lignes = [['Patient', 'Niveau', 'Mesure (heure)', 'Reçue à l’écran', 'Délai (s)']];
+  Object.values(j).forEach(e => lignes.push([e.patient, e.niveau, new Date(e.mesure).toLocaleString('fr-CA'), new Date(e.recue).toLocaleString('fr-CA'), e.delai ?? 'déjà présente']));
+  const csv = lignes.map(l => l.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'journal-delais-alertes.csv'; a.click();
+}
+miseEnPage('alertes').then(() => { rafraichir(); setInterval(() => { if (!document.querySelector('.alerte.ouverte')) rafraichir(); }, 10000); });
+</script>
+</body></html>

@@ -1,0 +1,4 @@
+node_modules
+.env
+.env.*
+comptes-demo.json

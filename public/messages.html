@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17233b"><link rel="icon" href="icones/favicon.png" type="image/png"><link rel="apple-touch-icon" href="icones/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TC Médecin"><link rel="stylesheet" href="style.css"><title>Messages, TensioCare médecin</title></head>
+<body>
+<main class="page"><div class="colonne" style="max-width:1100px">
+  <div class="entete" style="margin-bottom:18px"><h1>Messages</h1></div>
+  <div class="messagerie">
+    <div class="convs"><div style="padding:12px"><input id="recherche" type="search" placeholder="Rechercher un patient" aria-label="Rechercher un patient"></div><div id="convs"></div></div>
+    <div class="fil" id="fil"><div class="vide" style="padding:30px">Choisissez un patient pour ouvrir la conversation.</div></div>
+  </div>
+</div></main>
+<script src="app.js"></script>
+<script>
+let actif = new URLSearchParams(location.search).get('id'), conversations = [], nb = -1;
+const MODELES = [
+  ['Reprendre la mesure', 'Bonjour, pouvez-vous reprendre votre tension maintenant, assis au calme depuis 5 minutes, et l’enregistrer dans l’application ?'],
+  ['Traitement', 'Pensez à prendre votre traitement chaque jour à la même heure, même si vous vous sentez bien.'],
+  ['Décrire les symptômes', 'Pouvez-vous me décrire ce que vous ressentez ? Depuis quand, et est-ce que cela s’aggrave ?'],
+  ['Venir consulter', 'Vos dernières mesures m’inquiètent. Venez me voir aujourd’hui, ou rendez-vous au centre de santé le plus proche.'],
+  ['Encourager', 'Vos mesures de cette semaine sont bonnes. Continuez comme ça !']
+];
+async function chargerConvs() {
+  conversations = await api('/api/conversations');
+  const q = recherche.value.trim().toLowerCase();
+  convs.innerHTML = conversations.filter(c => !q || c.nom.toLowerCase().includes(q)).map(c => `
+    <div class="conv ${c.id === actif ? 'actif' : ''}" onclick="ouvrir('${c.id}')" tabindex="0">
+      <b>${esc(c.nom)}</b>${c.nonLus && c.id !== actif ? `<span class="pastille">${c.nonLus}</span>` : ''}
+      <div class="apercu">${c.dernier ? (c.dernier.de === 'medecin' ? 'Vous : ' : '') + esc(c.dernier.texte) : 'Pas encore de message'}</div>
+    </div>`).join('');
+}
+async function ouvrir(id) {
+  if (id !== actif) nb = -1;
+  actif = id; history.replaceState(null, '', '?id=' + id);
+  const c = conversations.find(x => x.id === id) || {}, msgs = await api('/api/messages/' + id);
+  if (nb === -1) {
+    const wa = lienWhatsApp(c.telephone);
+    fil.innerHTML = `<div class="fil-tete"><div><b>${esc(c.nom || '')}</b><div class="doux petit-texte">${esc(c.telephone || c.email || '')}</div></div>
+      <div class="rangee"><a class="bouton mini discret" href="patient.html?id=${id}">Dossier</a>${wa ? `<a class="bouton mini wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>
+      <div class="bulles" id="bulles"></div>
+      <div class="saisie"><div class="modeles">${MODELES.map(([t], i) => `<button onclick="modele(${i})">${t}</button>`).join('')}</div>
+        <div class="rangee" style="flex-wrap:nowrap"><textarea id="texte" rows="2" style="min-height:50px" placeholder="Votre message" aria-label="Votre message"></textarea><button onclick="envoyer()">Envoyer</button></div></div>`;
+    texte.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
+  }
+  if (msgs.length !== nb) {
+    bulles.innerHTML = msgs.length ? msgs.map(m => `<div class="bulle ${m.de}">${esc(m.texte)}<small>${quand(m.date)}${m.de === 'medecin' ? (m.lu ? ', lu' : ', envoyé') : ''}</small></div>`).join('')
+      : '<p class="vide" style="text-align:center">Aucun message pour le moment. Écrivez le premier, ou choisissez une réponse toute prête.</p>';
+    bulles.scrollTop = bulles.scrollHeight; nb = msgs.length;
+  }
+  chargerConvs(); surveiller();
+}
+function modele(i) { texte.value = MODELES[i][1]; texte.focus(); }
+async function envoyer() {
+  const t = texte.value.trim(); if (!t) return;
+  try { await api('/api/messages/' + actif, { method: 'POST', body: { texte: t } }); texte.value = ''; toast('Message envoyé'); await ouvrir(actif); } catch (e) { toast(e.message, true); }
+}
+recherche.addEventListener('input', chargerConvs);
+miseEnPage('messages').then(async () => { await chargerConvs(); if (actif) ouvrir(actif); setInterval(() => actif ? ouvrir(actif) : chargerConvs(), 5000); });
+</script>
+</body></html>
