@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17233b"><link rel="icon" href="icones/favicon.png" type="image/png"><link rel="apple-touch-icon" href="icones/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TC Médecin"><link rel="stylesheet" href="style.css"><title>Dossier patient, TensioCare médecin</title>
+<script src="vendor/chart.umd.js"></script></head>
+<body>
+<main class="page"><div class="colonne">
+  <a href="patients.html" class="lien-btn sans-impression" style="display:inline-flex;align-items:center;gap:4px;margin-bottom:12px;text-decoration:none"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>Patients</a>
+
+  <section class="tete-patient">
+    <div class="scene-coeur" id="coeur" title="Le cœur bat au rythme du dernier pouls mesuré"><div class="bpm" id="bpm"></div></div>
+    <div><h1 id="nom">Dossier</h1><p class="doux" id="identite" style="margin:6px 0 12px"></p><div class="rangee actions" id="actions"></div></div>
+    <div class="jauge" id="jauge"></div>
+  </section>
+
+  <div class="onglets" role="tablist" id="onglets">
+    <button class="actif" data-p="synthese">Synthèse</button><button data-p="courbes">Courbes</button><button data-p="alertes" id="ongletAlertes">Alertes</button>
+    <button data-p="traitement">Traitement</button><button data-p="dossier">Dossier et notes</button>
+  </div>
+
+  <section class="panneau actif" id="p-synthese">
+    <div class="bloc"><h2 id="synthese" style="margin:0"></h2><div class="mesures-cles" id="cles"></div><ul class="points-cles" id="points"></ul></div>
+    <div class="bloc"><h2>Facteurs de risque</h2><div class="puces" id="facteurs"></div></div>
+    <div class="bloc"><div class="entete" style="margin:0 0 6px;align-items:center"><h2 style="margin:0">Prochain rendez-vous</h2>
+      <button class="mini discret sans-impression" onclick="formRdv.hidden = !formRdv.hidden">Planifier</button></div>
+      <div id="rdv"></div>
+      <form id="formRdv" hidden class="sans-impression"><div class="deux"><div><label for="rdvDate">Date et heure</label><input id="rdvDate" type="datetime-local" required></div>
+        <div><label for="rdvMotif">Motif</label><input id="rdvMotif" value="Consultation de suivi"></div></div>
+        <button class="mini" style="margin-top:12px" type="submit">Enregistrer le rendez-vous</button></form>
+    </div>
+  </section>
+
+  <section class="panneau" id="p-courbes"><div class="bloc">
+    <div class="entete" style="margin-bottom:14px;align-items:center"><h2 style="margin:0">Tension artérielle</h2>
+      <div class="segments" id="periodes"><button class="actif" data-j="7">7 jours</button><button data-j="30">30 jours</button><button data-j="90">3 mois</button></div></div>
+    <canvas id="courbe" height="120" aria-label="Courbe de tension"></canvas>
+    <p class="doux petit-texte" style="margin-top:10px">Lignes pointillées : seuils de 140 mmHg pour la systolique et de 90 mmHg pour la diastolique.</p>
+    <h2 style="margin-top:26px">Dernières mesures</h2><div id="mesures"></div>
+  </div></section>
+
+  <section class="panneau" id="p-alertes"><div class="liste" id="alertes"></div><div id="historique"></div></section>
+
+  <section class="panneau" id="p-traitement"><div class="bloc">
+    <h2>Traitement en cours</h2><div id="traitements"></div>
+    <form id="formTraitement" class="sans-impression" style="margin-top:16px"><div class="deux" style="grid-template-columns:2fr 1fr 1.5fr">
+      <div><label for="tNom">Médicament</label><input id="tNom" placeholder="Amlodipine"></div>
+      <div><label for="tDose">Dose</label><input id="tDose" placeholder="5 mg"></div>
+      <div><label for="tFreq">Fréquence</label><input id="tFreq" placeholder="1 fois par jour, le matin"></div></div>
+      <button class="mini" style="margin-top:12px" type="submit">Ajouter au traitement</button></form>
+    <div id="arretes"></div>
+  </div></section>
+
+  <section class="panneau" id="p-dossier">
+    <div class="bloc"><h2>Notes cliniques</h2><p class="doux petit-texte">Visibles seulement par les médecins.</p>
+      <form id="formNote" class="sans-impression"><textarea id="nouvelleNote" placeholder="Consultation du jour, décision, prochain contrôle…"></textarea>
+      <button class="mini" style="margin:10px 0 6px" type="submit">Ajouter la note</button></form><div id="notes"></div></div>
+    <div class="bloc"><h2>Symptômes signalés</h2><div id="symptomes"></div></div>
+    <div class="bloc"><h2>Informations du patient</h2><div class="fiche" id="profil"></div></div>
+  </section>
+  <p class="doux petit-texte impression-seule">Fiche TensioCare imprimée le <span id="genere"></span>.</p>
+</div></main>
+<script src="app.js"></script>
+<script type="module">
+import { creerCoeur } from './coeur3d.js?v=3';
+window.coeur3d = creerCoeur(document.getElementById('coeur'), { bpm: 70 });
+window.dispatchEvent(new Event('coeur-pret'));
+</script>
+<script>
+const id = new URLSearchParams(location.search).get('id');
+let d, jours = 7, graphique;
+const hors = m => { const pp = m.sys - m.dia; return m.sys >= 140 || m.dia >= 90 || pp > 60 || pp < 20; };
+const classe = (s, di) => s >= 180 || di >= 110 ? 'Hypertension de grade 3 (sévère)' : s >= 160 || di >= 100 ? 'Hypertension de grade 2' : s >= 140 || di >= 90 ? 'Hypertension de grade 1' : s >= 130 || di >= 85 ? 'Tension normale haute' : 'Tension normale';
+
+function jauge(score, niv) {
+  const couleur = { critique: '#c21f3a', 'élevé': '#d4582d', 'modéré': '#b97c06', faible: '#3e7d5a' }[niv];
+  const a = Math.PI * (1 - score / 100), x = 66 + 54 * Math.cos(a), y = 70 - 54 * Math.sin(a);
+  return `<svg viewBox="0 0 132 80"><path d="M12 70 A54 54 0 0 1 120 70" stroke="#e3e6ed" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M12 70 A54 54 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" stroke="${couleur}" stroke-width="10" fill="none" stroke-linecap="round"/></svg>
+    <b class="chiffre" style="color:${couleur}">${score}</b><span>Risque ${niv}</span>`;
+}
+// La synthèse tient en un titre (le bilan de la semaine) et quelques points à surveiller.
+function synthese() {
+  const s = d.stats, t = d.tendance;
+  if (!s.n) return 'Aucune mesure cette semaine';
+  return `${classe(s.moySys, s.moyDia)}, ${t.sens === 'hausse' ? `en hausse de ${nombre(t.pente)} mmHg par jour` : t.sens === 'baisse' ? `en baisse de ${nombre(Math.abs(t.pente))} mmHg par jour` : 'stable cette semaine'}`;
+}
+function pointsCles() {
+  const s = d.stats, p = [];
+  const u = d.alertes.filter(a => !a.priseEnCharge && a.niveau === 'rouge').length;
+  if (u) p.push(['rouge', `<button class="lien-btn" onclick="document.getElementById('ongletAlertes').click()">${u > 1 ? u + ' alertes urgentes' : 'Une alerte urgente'} à prendre en charge</button>`]);
+  const sy = d.symptomes.filter(x => Date.now() - new Date(x.date) <= 7 * 864e5);
+  if (sy.length) p.push(['ambre', `Symptômes cette semaine : ${sy.map(x => esc(x.nom).toLowerCase()).join(', ')}`]);
+  if (s.n && s.moyPP > 60) p.push(['ambre', 'Pression pulsée élevée, signe possible d’artères rigides']);
+  if (!s.n) p.push(['ambre', 'Contacter le patient pour reprendre le suivi']);
+  else if (d.silenceH != null && d.silenceH >= 48) p.push(['ambre', `Dernière mesure ${ilya(d.derniere.date)}`]);
+  return p.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+}
+function courbe() {
+  const r = d.mesures.filter(m => Date.now() - new Date(m.date) <= jours * 864e5), seuil = v => r.map(() => v);
+  const data = { labels: r.map(m => new Date(m.date).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })), datasets: [
+    { label: 'Systolique', data: r.map(m => m.sys), borderColor: '#c21f3a', backgroundColor: '#c21f3a', tension: .35, pointRadius: jours > 30 ? 0 : 3, borderWidth: 2.5 },
+    { label: 'Diastolique', data: r.map(m => m.dia), borderColor: '#2c4f8f', backgroundColor: '#2c4f8f', tension: .35, pointRadius: jours > 30 ? 0 : 3, borderWidth: 2.5 },
+    { label: '140', data: seuil(140), borderColor: '#c21f3a88', borderDash: [5, 6], pointRadius: 0, borderWidth: 1.2 },
+    { label: '90', data: seuil(90), borderColor: '#2c4f8f88', borderDash: [5, 6], pointRadius: 0, borderWidth: 1.2 }] };
+  if (graphique) { graphique.data = data; graphique.update('none'); return; }
+  Chart.defaults.font.family = 'Schibsted Grotesk'; Chart.defaults.color = '#5d6778';
+  graphique = new Chart(document.getElementById('courbe'), { type: 'line', data, options: { animation: false, interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { labels: { filter: i => i.datasetIndex < 2, usePointStyle: true, boxWidth: 8 } } },
+    scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { suggestedMin: 60, suggestedMax: 190, grid: { color: '#eef0f4' } } } } });
+}
+async function rafraichir() {
+  d = await api('/api/patients/' + id);
+  alertesVues(id);
+  document.title = d.nom + ', TensioCare médecin';
+  const pr = d.profil, m = d.derniere;
+  window.coeur3d?.regler({ bpm: m && m.pouls ? m.pouls : 72, risque: d.niveau });
+  bpm.textContent = m && m.pouls ? m.pouls + ' bpm' : '';
+  nom.textContent = d.nom;
+  identite.innerHTML = [pr.age && pr.age + ' ans', esc(pr.sex || ''), esc(d.telephone || d.email)].filter(Boolean).join(', ');
+  const wa = lienWhatsApp(d.telephone, 'Bonjour ' + d.nom + ', ici votre médecin via TensioCare. ');
+  actions.innerHTML = `<a class="bouton mini" href="messages.html?id=${d.id}">${icone('messages')}Écrire${d.nonLus ? ' (' + d.nonLus + ')' : ''}</a>
+    ${wa ? `<a class="bouton mini wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+    ${d.telephone ? `<a class="bouton mini discret" href="tel:${esc(d.telephone)}">${icone('telephone')}Appeler</a>` : ''}
+    <button class="mini discret" onclick="print()">${icone('imprimer')}Imprimer</button>`;
+  jauge_el.innerHTML = jauge(d.score, d.niveau);
+  synthese_el.textContent = synthese(); points.innerHTML = pointsCles(); points.hidden = !points.innerHTML;
+  const s = d.stats;
+  cles.innerHTML = s.n ? `<div><b class="chiffre">${m.sys}/${m.dia}</b><span>dernière mesure</span></div>
+    <div><b class="chiffre">${s.moySys}/${s.moyDia}</b><span>moyenne sur 7 jours</span></div>
+    <div><b class="chiffre">${s.moyPP}</b><span>pression pulsée</span></div><div><b class="chiffre">${s.pctHors} %</b><span>mesures hors normes</span></div>` : '';
+  facteurs.innerHTML = (d.groupe ? `<span class="puce neutre">${esc(d.groupe)}</span>` : '')
+    + (d.facteurs.length ? d.facteurs.map(f => `<span class="puce">${esc(f.nom)}, +${f.pts}</span>`).join('') : '<span class="puce neutre">Aucun antécédent à risque déclaré</span>');
+  rdv.innerHTML = d.rdv.length ? d.rdv.map(r => `<p style="font-size:18px;margin:4px 0"><b>${new Date(r.date).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' })}, ${heure(r.date)}</b> <span class="doux">${esc(r.motif)}</span></p>`).join('') : '<p class="doux">Aucun rendez-vous prévu.</p>';
+  courbe();
+  mesures.innerHTML = '<div class="liste">' + d.mesures.slice(-8).reverse().map(x => `<div class="item" style="grid-template-columns:1fr auto auto;cursor:default">
+    <span class="sous">${quand(x.date)}</span><b class="chiffre">${x.sys}/${x.dia}</b><span class="${hors(x) ? 'hausse' : 'baisse'} petit-texte">${hors(x) ? 'Hors normes' : 'Normale'}</span></div>`).join('') + '</div>';
+  const ouv = new Set([...document.querySelectorAll('.alerte.ouverte')].map(e => e.id));
+  const al = d.alertes.map(a => ({ ...a, patientId: d.id })), act = al.filter(a => !a.priseEnCharge), tr = al.filter(a => a.priseEnCharge);
+  ongletAlertes.textContent = act.length ? `Alertes (${act.length})` : 'Alertes';
+  alertes.innerHTML = act.length ? act.map(a => carteAlerte(a)).join('') : '<div class="vide" style="padding:20px">Aucune alerte à traiter pour ce patient.</div>';
+  historique.innerHTML = tr.length ? `<h2 class="groupe">Prises en charge</h2><div class="liste">${tr.map(a => carteAlerte(a)).join('')}</div>` : '';
+  ouv.forEach(i => document.getElementById(i)?.classList.add('ouverte'));
+  const actifs = d.traitements.filter(t => t.actif), stop = d.traitements.filter(t => !t.actif);
+  traitements.innerHTML = actifs.length ? '<div class="liste">' + actifs.map(t => `<div class="item" style="cursor:default"><span class="avatar">${icone('pilule')}</span>
+    <span><span class="nom">${esc(t.nom)} ${esc(t.dose)}</span><br><span class="sous">${esc(t.frequence || '')}</span></span>
+    <button class="lien-btn mini sans-impression" onclick="arreter('${t.id}')">Arrêter</button></div>`).join('') + '</div>' : '<p class="doux">Aucun traitement enregistré.</p>';
+  arretes.innerHTML = stop.length ? `<p class="doux petit-texte" style="margin-top:16px">Arrêtés : ${stop.map(t => esc(t.nom + ' ' + t.dose)).join(', ')}.</p>` : '';
+  notes.innerHTML = d.notes.length ? d.notes.map(n => `<div class="note">${esc(n.texte)}<div class="doux petit-texte">${esc(n.par)}, ${quand(n.date)}</div></div>`).join('') : '<p class="doux">Aucune note pour le moment.</p>';
+  symptomes.innerHTML = d.symptomes.length ? d.symptomes.slice(0, 10).map(x => `<p>${icone(/vision|parole|parler|confusion|engourd|paralys|visage|équilibre/i.test(x.nom) ? 'cerveau' : 'goutte', 'style="width:18px;height:18px;vertical-align:-3px;margin-right:6px"')}<b>${esc(x.nom)}</b> <span class="doux">${esc(x.gravite || '')}, ${quand(x.date)}</span></p>`).join('') : '<p class="doux">Aucun symptôme signalé.</p>';
+  const fiche = d.inscrit ? [...d.fiche, { etiquette: 'Inscrit le', valeur: new Date(d.inscrit).toLocaleDateString('fr-CA') }] : d.fiche;
+  profil.innerHTML = fiche.map(x => `<div><span>${esc(x.etiquette)}</span>${esc(x.valeur)}</div>`).join('');
+  genere.textContent = new Date().toLocaleString('fr-CA');
+}
+const jauge_el = document.getElementById('jauge'), synthese_el = document.getElementById('synthese');
+onglets.addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return;
+  onglets.querySelectorAll('button').forEach(b => b.classList.toggle('actif', b === e.target));
+  document.querySelectorAll('.panneau').forEach(x => x.classList.toggle('actif', x.id === 'p-' + p));
+  if (p === 'courbes') setTimeout(() => graphique?.resize(), 30); });
+periodes.addEventListener('click', e => { if (!e.target.dataset.j) return; jours = +e.target.dataset.j; periodes.querySelectorAll('button').forEach(b => b.classList.toggle('actif', b === e.target)); courbe(); });
+const envoi = (form, fn) => form.addEventListener('submit', async e => { e.preventDefault(); try { await fn(); await rafraichir(); } catch (err) { toast(err.message, true); } });
+envoi(formNote, async () => { if (!nouvelleNote.value.trim()) throw new Error('Écrivez la note avant de l’ajouter.'); await api(`/api/patients/${id}/notes`, { method: 'POST', body: { texte: nouvelleNote.value } }); nouvelleNote.value = ''; toast('Note ajoutée'); });
+envoi(formTraitement, async () => { await api(`/api/patients/${id}/traitements`, { method: 'POST', body: { nom: tNom.value, dose: tDose.value, frequence: tFreq.value } }); formTraitement.reset(); toast('Traitement ajouté'); });
+envoi(formRdv, async () => { await api(`/api/patients/${id}/rdv`, { method: 'POST', body: { date: rdvDate.value, motif: rdvMotif.value } }); formRdv.hidden = true; toast('Rendez-vous enregistré'); });
+async function arreter(t) { await api('/api/traitements/' + t + '/arreter', { method: 'POST' }); toast('Traitement arrêté'); rafraichir(); }
+window.addEventListener('coeur-pret', () => d && window.coeur3d.regler({ bpm: d.derniere?.pouls || 72, risque: d.niveau }));
+miseEnPage('patients').then(() => { rafraichir().catch(e => document.querySelector('.colonne').innerHTML = '<p class="erreur">' + esc(e.message) + '</p>');
+  setInterval(() => { if (!document.querySelector('.alerte.ouverte') && !document.activeElement.closest('form')) rafraichir(); }, 15000); });
+</script>
+</body></html>
